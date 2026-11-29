@@ -41,17 +41,31 @@
 <!--{% endif %}-->
 
 
-        <p><strong>Manufacturer:</strong> {{ bike.manufacturer }}</p>
-        <p><strong>Model:</strong> {{ bike.model }}</p>
-        <p><strong>Year:</strong> {{ bike.year|default_if_none:"Unknown" }}</p>
-        <p><strong>Category:</strong> {{ bike.get_category_display }}</p>
-        <p><strong>Frame size:</strong> {{ bike.frame_size }}</p>
-        <p><strong>Condition:</strong> {{ bike.get_condition_display }}</p>
+<!--        <p><strong>Manufacturer:</strong> {{ bike.manufacturer }}</p>-->
+<!--        <p><strong>Model:</strong> {{ bike.model }}</p>-->
+<!--        <p><strong>Year:</strong> {{ bike.year|default_if_none:"Unknown" }}</p>-->
+<!--        <p><strong>Category:</strong> {{ bike.get_category_display }}</p>-->
+<!--        <p><strong>Frame size:</strong> {{ bike.frame_size }}</p>-->
+<!--        <p><strong>Condition:</strong> {{ bike.get_condition_display }}</p>-->
 <!--        <p><strong>Status:</strong> {{ bike.get_status_display }}</p>-->
 
-        <h3>About this bicycle</h3>
+<!--        <h3>Details</h3>-->
+
+
+
+{% if bike.specifications %}
+    <div class="bike-specifications">
+        <h3>Specifications</h3>
+        <pre class="ascii-specs">{{ bike.specifications }}</pre>
+    </div>
+{% endif %}
+
+             {% if bike.description %}
+    <div class="bike-description">
 
         {{ bike.description|linebreaks }}
+    </div>
+{% endif %}
 
     </div>
 

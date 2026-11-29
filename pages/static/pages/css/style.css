@@ -632,3 +632,44 @@ footer p { font-family: var(--mono); letter-spacing: 0; }
         gap: 8px;
     }
 }
+
+/* =========================================
+   BICYCLE STORY & SPECIFICATIONS
+   ========================================= */
+
+.bike-description,
+.bike-specifications {
+    margin: 30px 0;
+}
+
+.bike-description h3,
+.bike-specifications h3 {
+    color: var(--primary);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 1px dashed var(--border);
+    padding-bottom: 10px;
+}
+
+.ascii-specs {
+    font-family: "Courier New", monospace;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--surface);
+    padding: 15px;
+    overflow-x: auto;
+    white-space: pre;
+    max-width: 100%;
+}
+
+.bike-information {
+    min-width: 0;
+}
+
+@media (max-width: 600px) {
+    .ascii-specs {
+        font-size: 0.75rem;
+        padding: 10px;
+    }
+}

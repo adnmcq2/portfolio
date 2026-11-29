@@ -1,4 +1,5 @@
 from django.db import models
+from django.core.exceptions import ValidationError
 
 
 class Bike(models.Model):
@@ -53,6 +54,10 @@ class Bike(models.Model):
     )
 
     description = models.TextField()
+    specifications = models.TextField(
+        blank=True,
+        help_text="Preformatted bicycle specifications. Spaces and line breaks are preserved.",
+    )
 
     status = models.CharField(
         max_length=20,
@@ -62,6 +67,70 @@ class Bike(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     featured = models.BooleanField(default=False)
+
+    SPEC_FIELDS = {
+        "manufacturer": "manufacturer",
+        "model": "model",
+        "year": "year",
+        "category": "category",
+        "frame size": "frame_size",
+        "condition": "condition",
+    }
+
+    def parse_specifications(self):
+        values = {}
+        for line in (self.specifications or "").splitlines():
+            if "::" not in line:
+                continue
+            key, value = line.split("::", 1)
+            key = " ".join(key.strip().lower().replace("_", " ").split())
+            if key not in self.SPEC_FIELDS:
+                continue
+            field = self.SPEC_FIELDS[key]
+            if field in values:
+                raise ValidationError(f"Duplicate specification: {key.upper()}")
+            value = value.strip()
+            if field == "year":
+                if value.lower() in ("", "unknown", "n/a"):
+                    value = None
+                else:
+                    try:
+                        value = int(value)
+                    except ValueError:
+                        raise ValidationError("YEAR must be an integer or Unknown.")
+                    if not 1 <= value <= 9999:
+                        raise ValidationError("YEAR must be between 1 and 9999.")
+            elif field in ("category", "condition"):
+                choices = self.CATEGORY_CHOICES if field == "category" else self.CONDITION_CHOICES
+                lookup = {label.casefold(): code for code, label in choices}
+                lookup.update({code.casefold(): code for code, label in choices})
+                if value.casefold() not in lookup:
+                    raise ValidationError(f"{key.upper()}: choose " + ", ".join(label for code, label in choices))
+                value = lookup[value.casefold()]
+            try:
+                values[field] = self._meta.get_field(field).clean(value, self)
+            except ValidationError as exc:
+                raise ValidationError([f"{key.upper()}: {msg}" for msg in exc.messages])
+        return values
+
+    def apply_specifications(self):
+        values = self.parse_specifications()
+        for field in ("manufacturer", "model", "category", "condition"):
+            value = values.get(field, getattr(self, field))
+            if not value:
+                raise ValidationError(f"Missing required specification: {field.upper()}")
+        for field, value in values.items():
+            setattr(self, field, value)
+        return set(values)
+
+    def save(self, *args, **kwargs):
+        # Partial inventory updates must not reapply old specification text.
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or "specifications" in update_fields:
+            changed = self.apply_specifications()
+            if update_fields is not None:
+                kwargs["update_fields"] = set(update_fields) | changed
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.year or ''} {self.manufacturer} {self.model}".strip()
