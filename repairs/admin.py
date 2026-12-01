@@ -9,6 +9,8 @@ class RepairServiceInline(admin.TabularInline):
         "name",
         "price",
         "price_type",
+        "price_max",
+        "duration",
         "parts_included",
         "display_order",
         "active",
@@ -45,6 +47,8 @@ class RepairServiceAdmin(admin.ModelAdmin):
         "display_price",
         "price",
         "price_type",
+        "price_max",
+        "duration",
         "parts_included",
         "display_order",
         "active",
@@ -60,6 +64,8 @@ class RepairServiceAdmin(admin.ModelAdmin):
     list_editable = (
         "price",
         "price_type",
+        "price_max",
+        "duration",
         "display_order",
         "active",
     )

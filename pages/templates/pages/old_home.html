@@ -1,0 +1,63 @@
+{% extends "pages/base.html" %}
+
+{% block content %}
+
+<section class="intro">
+
+    <h2>GOOD BIKES. SECOND CHANCES.</h2>
+
+    <p>
+        Wednesday Cycles is a small, independent bicycle operation
+        in Washington, DC.
+    </p>
+
+    <p>
+        We like old steel frames, affordable transportation,
+        interesting components, and keeping perfectly good
+        bicycles out of the landfill.
+    </p>
+
+    <p>
+        Used bicycles for sale. Basic repairs by appointment.
+        No carbon fiber required.
+    </p>
+  <pre class="ascii-art">
+        LEARN
+       Journal
+       /     \
+      /       \
+   REPAIR --- BUY
+  Services    Inventory
+    </pre>
+
+</section>
+
+<section class="featured">
+
+<h2>WHAT'S IN THE SHOP?</h2>
+
+{% if featured_bikes %}
+
+    <div class="bike-grid">
+
+        {% for bike in featured_bikes %}
+
+            {% include "shop/bike_card.html" with bike=bike %}
+
+        {% endfor %}
+
+    </div>
+
+{% else %}
+
+    <p>New bicycles coming soon. Check out our current inventory.</p>
+
+{% endif %}
+
+<a href="{% url 'bike_list' %}" class="shop-button">
+    Browse all bicycles →
+</a>
+
+</section>
+
+{% endblock %}

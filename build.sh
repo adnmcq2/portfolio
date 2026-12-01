@@ -5,7 +5,8 @@ python -m pip install -r requirements.txt
 python manage.py collectstatic --noinput
 python manage.py migrate --noinput
 
-#one time
+#one offs
 #python manage.py createsuperuser --noinput
+python manage.py shell < seed_repairs.py
 
 

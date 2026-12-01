@@ -1,63 +1,37 @@
 {% extends "pages/base.html" %}
-
 {% block content %}
-
-<section class="intro">
-
-    <h2>GOOD BIKES. SECOND CHANCES.</h2>
-
-    <p>
-        Wednesday Cycles is a small, independent bicycle operation
-        in Washington, DC.
-    </p>
-
-    <p>
-        We like old steel frames, affordable transportation,
-        interesting components, and keeping perfectly good
-        bicycles out of the landfill.
-    </p>
-
-    <p>
-        Used bicycles for sale. Basic repairs by appointment.
-        No carbon fiber required.
-    </p>
-  <pre class="ascii-art">
-        LEARN
-       Journal
-       /     \
-      /       \
-   REPAIR --- BUY
-  Services    Inventory
-    </pre>
-
-</section>
-
-<section class="featured">
-
-<h2>WHAT'S IN THE SHOP?</h2>
-
-{% if featured_bikes %}
-
-    <div class="bike-grid">
-
-        {% for bike in featured_bikes %}
-
-            {% include "shop/bike_card.html" with bike=bike %}
-
-        {% endfor %}
-
+<section class="home-hero">
+    <div class="hero-copy">
+        <p class="eyebrow">Independent bicycle workshop / Washington, DC</p>
+        <h1>Good bikes.<br>Second chances.</h1>
+        <p>Used bicycles, basic repairs and a soft spot for old steel frames.</p>
+        <div class="hero-actions">
+            <a class="shop-button" href="{% url 'repair_list' %}">Repair services</a>
+            <a class="text-link" href="{% url 'bike_list' %}">Browse bicycles →</a>
+        </div>
     </div>
-
-{% else %}
-
-    <p>New bicycles coming soon. Check out our current inventory.</p>
-
-{% endif %}
-
-<a href="{% url 'bike_list' %}" class="shop-button">
-    Browse all bicycles →
-</a>
-
+    {% with bike=featured_bikes.0 %}
+        {% with photo=bike.photos.all.0 %}
+            {% if photo %}
+                <figure class="hero-photo"><a href="{% url 'bike_detail' bike.pk %}"><img src="{{ photo.image.url }}" alt="{{ bike.manufacturer }} {{ bike.model }}"></a><figcaption>From the inventory / {{ bike.manufacturer }} {{ bike.model }}</figcaption></figure>
+            {% else %}
+                <div class="hero-fallback"><span>WC / DC</span><strong>Repair.<br>Restore.<br>Ride.</strong></div>
+            {% endif %}
+        {% endwith %}
+    {% endwith %}
 </section>
-
+<section class="workshop-intro">
+    <div><p class="eyebrow">01 / The workshop</p><h2>Keep the old bikes rolling.</h2></div>
+    <div><p>Basic bicycle repairs by appointment. We like affordable transportation, interesting components and keeping perfectly good bicycles out of the landfill.</p><a class="text-link" href="{% url 'repair_list' %}">Services &amp; pricing →</a>{% if site_settings.contact_email %}<p><a href="mailto:{{ site_settings.contact_email }}">Get in touch</a></p>{% endif %}</div>
+</section>
+<section class="featured">
+    <p class="eyebrow">02 / The inventory</p>
+    <div class="section-heading"><h2>What's in the shop?</h2><a class="text-link" href="{% url 'bike_list' %}">All bicycles →</a></div>
+    {% if featured_bikes %}<div class="bike-grid">{% for bike in featured_bikes %}{% include "shop/bike_card.html" with bike=bike %}{% endfor %}</div>
+    {% else %}<p>New bicycles coming soon. Check out our current inventory.</p>{% endif %}
+</section>
+<section class="workshop-intro about-shop">
+    <div><p class="eyebrow">03 / About us</p><h2>No carbon fiber required.</h2></div>
+    <div><p>Wednesday Cycles is a small, independent bicycle operation in Washington, DC. We believe good bicycles deserve a second chance.</p></div>
+</section>
 {% endblock %}

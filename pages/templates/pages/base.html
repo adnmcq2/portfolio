@@ -1,64 +1,35 @@
 {% load static %}
-
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Wednesday Cycles</title>
-
-    <link rel="stylesheet"
-          href="{% static 'pages/css/style.css' %}">
+    <link rel="stylesheet" href="{% static 'pages/css/style.css' %}">
 </head>
-
 <body>
-
-    <header class="site-header">
-
-<!--        <div class="masthead">-->
-<!--            <h1>WEDNESDAY CYCLES</h1>-->
-<!--            <p>USED BIKES • REPAIRS • WASHINGTON, DC</p>-->
-<!--        </div>-->
-
-
-{% if site_settings.header_image %}
-    <div class="site-header-image">
-        <a href="/">
-            <img src="{{ site_settings.header_image.image.url }}"
-                 alt="{{ site_settings.header_image.alt_text|default:'Wednesday Cycles' }}">
+<header class="site-header">
+    <div class="header-inner">
+        <a class="brand" href="{% url 'home' %}">
+            {% if site_settings.header_image %}
+                <img src="{{ site_settings.header_image.image.url }}" alt="{{ site_settings.header_image.alt_text|default:'Wednesday Cycles' }}">
+            {% else %}Wednesday Cycles{% endif %}
         </a>
-    </div>
-{% endif %}
-
-        <nav class="main-nav">
-            <a href="{% url 'home' %}">HOME</a>
-    <a href="{% url 'repair_list' %}">REPAIRS</a>
-
-    <a href="{% url 'bike_list' %}">BIKES</a>
-
-    <a href="/journal/">JOURNAL</a>
-<!--            <a href="/about/">ABOUT</a>-->
+        <nav class="main-nav" aria-label="Main navigation">
+            <a href="{% url 'home' %}">Home</a>
+            <a href="{% url 'repair_list' %}">Repairs</a>
+            <a href="{% url 'bike_list' %}">Bikes</a>
+            <a href="/journal/">Journal</a>
         </nav>
-
-    </header>
-
-    <main>
-        {% block content %}
-        {% endblock %}
-    </main>
-
-    <footer>
-<!--        <p>WEDNESDAY CYCLES — WASHINGTON, DC</p>-->
-<!--        <p>KEEP THE OLD BIKES ROLLING.</p>-->
-
-        <pre class="ascii-art">
-  *   *   *
-  WEDNESDAY CYCLES
-  REPAIR / RESTORE / RIDE
-</pre>
-    </footer>
-
+    </div>
+</header>
+<main>{% block content %}{% endblock %}</main>
+<footer>
+    <div class="footer-inner">
+        <div><strong>Wednesday Cycles</strong><p>Repair / Restore / Ride</p></div>
+        <div><p>Washington, DC · By appointment</p>
+        {% if site_settings.contact_email %}<a href="mailto:{{ site_settings.contact_email }}">{{ site_settings.contact_email }}</a>{% endif %}</div>
+    </div>
+</footer>
 </body>
 </html>

@@ -673,3 +673,62 @@ footer p { font-family: var(--mono); letter-spacing: 0; }
         padding: 10px;
     }
 }
+/* EDITORIAL WORKSHOP THEME — overrides the original terminal theme */
+:root { --primary:#F6B26B; --secondary:#20201d; --cream:#f7f4eb; --paper:#fffdf7; --ink:#20201d; --muted:#625e55; --border:#c9c4b7; --surface:#eeeadf; --placeholder:#e5e0d4; --on-primary:#20201d; --on-secondary:#fffdf7; --available-text:#315c42; --sold-text:#96372f; }
+body {color-scheme:light;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.65;}
+a {color:var(--ink);text-underline-offset:4px;}
+a:hover {color:#88420c;}
+main {max-width:1280px;padding:56px 36px;}
+main h1,main h2,main h3,section h2 {font-family:Arial,Helvetica,sans-serif;text-transform:none;letter-spacing:-.045em;line-height:1.1;}
+main h1 {font-size:clamp(2.5rem,6vw,5.6rem);}
+section h2 {font-size:clamp(1.8rem,3.5vw,3rem);}
+main section h2 {border:0;padding:0;}
+main section h2::before,.main-nav a::before,.main-nav a::after,.shop-button::after,.bike-status::before,.bike-status::after {content:none;}
+.site-header {background:var(--cream);border-bottom:1px solid var(--border);}
+.header-inner {max-width:1280px;margin:auto;padding:18px 36px;display:flex;align-items:center;justify-content:space-between;gap:24px;}
+.brand {font-weight:900;font-size:1.4rem;text-decoration:none;min-width:0;}
+.brand img {display:block;width:auto;max-width:220px;max-height:82px;object-fit:contain;}
+.main-nav {background:transparent;border:0;padding:0;gap:8px;}
+.main-nav a {font-family:Arial,sans-serif;color:var(--ink);text-transform:none;font-size:1rem;letter-spacing:0;padding:8px 12px;}
+.main-nav a:hover {background:var(--primary);color:var(--ink);}
+.home-hero {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:48px;align-items:center;margin-bottom:72px;}
+.hero-copy h1 {margin:16px 0 24px;}
+.hero-copy>p:not(.eyebrow) {font-size:1.2rem;max-width:34ch;}
+.eyebrow,.hero-photo figcaption {font: .75rem/1.5 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);}
+.hero-photo {margin:0;min-width:0;}
+.hero-photo img {display:block;width:100%;aspect-ratio:4/3;object-fit:cover;}
+.hero-photo figcaption {margin-top:10px;}
+.hero-fallback {background:var(--primary);padding:36px;min-height:300px;display:flex;flex-direction:column;justify-content:space-between;}
+.hero-fallback strong {font-size:clamp(2rem,5vw,4rem);line-height:1;letter-spacing:-.06em;}
+.hero-actions {display:flex;flex-wrap:wrap;gap:20px;align-items:center;}
+.shop-button,.inventory-controls button {font-family:Arial,sans-serif;text-transform:none;letter-spacing:0;border:1px solid var(--ink);background:var(--ink);color:var(--on-secondary);}
+.shop-button:hover,.inventory-controls button:hover {background:var(--primary);color:var(--ink);}
+.text-link {font-weight:bold;}
+.workshop-intro {display:grid;grid-template-columns:1fr 1fr;gap:48px;border-top:1px solid var(--border);padding:36px 0;margin-bottom:48px;}
+.workshop-intro h2 {margin:12px 0;}
+.workshop-intro p {max-width:58ch;}
+.featured {background:transparent;border:0;padding:0;margin-bottom:64px;}
+.section-heading {display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;}
+.bike-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:28px;}
+.featured .bike-grid {grid-template-columns:repeat(3,minmax(0,1fr));}
+.bike-card {border:0;border-bottom:1px solid var(--border);background:transparent;padding:0 0 18px;}
+.bike-card img,.bike-placeholder {height:auto;aspect-ratio:4/3;border:0;object-fit:cover;}
+.bike-card h3 {font-size:1.35rem;letter-spacing:-.025em;}
+.bike-card p {font-size:.95rem;}
+.bike-card .bike-price {color:var(--ink);font-size:1.3rem;}
+.bike-status {font-family:var(--mono);background:transparent;border:0;padding:0;}
+.status-reserved {color:#785614;}
+.bike-detail {grid-template-columns:minmax(0,3fr) minmax(0,2fr);}
+.bike-information {border-top:2px solid var(--ink);}
+.bike-gallery {min-width:0;}
+.bike-gallery img {border:0;}
+.bike-description h3,.bike-specifications h3,.service-category h3,.service-price,.workshop-nav a {color:var(--ink);}
+.ascii-specs {border:1px solid var(--border);font-family:var(--mono);}
+.service-category {border:0;border-top:1px solid var(--border);background:transparent;padding:24px 0;}
+.service-category h3 {border-bottom:1px solid var(--border);}
+.inventory-controls {border-top:1px solid var(--border);border-bottom:1px solid var(--border);}
+footer {border-top:1px solid var(--border);background:var(--secondary);text-align:left;}
+.footer-inner {max-width:1208px;margin:auto;display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;}
+footer strong {font-size:1.4rem;}
+footer p {font-weight:normal;}
+@media(max-width:760px) {main {padding:32px 20px;} .header-inner {padding:16px 20px;flex-wrap:wrap;gap:12px;} .brand img {max-width:180px;max-height:65px;} .main-nav {gap:0;} .main-nav a {padding:8px;font-size:.9rem;} .home-hero,.workshop-intro,.bike-detail {grid-template-columns:minmax(0,1fr);gap:24px;} .home-hero {margin-bottom:44px;} .featured .bike-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));} }
