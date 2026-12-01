@@ -1,5 +1,7 @@
 {% extends "pages/base.html" %}
 
+{% load static %}
+
 {% block content %}
 <style>
 .workshop-panels {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start;}
@@ -11,24 +13,36 @@
 .workshop-panels .service-price {white-space:normal;}
 .workshop-panels .repair-duration {display:block;margin-top:8px;}
 @media(max-width:850px){.workshop-panels{grid-template-columns:1fr;}}
+/* Workshop introduction: scoped to this page */
+.workshop-hero {display:grid;grid-template-columns:minmax(0, 0.85fr) minmax(0, 1.15fr);gap:clamp(20px,4vw,48px);align-items:center;margin-bottom:56px;}
+.workshop-hero-copy {min-width:0;}
+.workshop-hero h1 {font-size:clamp(2.3rem,5vw,4rem);line-height:1.05;margin:12px 0 22px;}
+.workshop-hero-copy p {max-width:42ch;}
+.workshop-kicker,.workshop-photo figcaption {font-family:monospace;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);}
+.workshop-photo {margin:0;min-width:0;}
+.workshop-photo img {display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;object-position:center;filter:saturate(.82);}
+.workshop-photo figcaption {margin-top:10px;}
+@media(max-width:700px){.workshop-hero{grid-template-columns:1fr;gap:24px;margin-bottom:36px;}}
 </style>
 
-<section class="intro">
-    <h2>The Workshop</h2>
-
-    <p>
-        Independent bicycle repair, maintenance and restoration
-        in Washington, DC.
-    </p>
-
-    <p>
-        Complete repair and maintenance for road bikes, mountain bikes, hybrids and commuters.
-    </p>
-
-    <div class="workshop-nav">
-        <a href="#services">Repair services</a>
-        <a href="#products">Tools & supplies</a>
+<section class="workshop-hero">
+    <div class="workshop-hero-copy">
+        <p class="workshop-kicker">Wednesday Cycles / Washington, DC</p>
+        <h1>The Workshop</h1>
+        <p>Independent bicycle repair, maintenance and restoration.</p>
+        <p>Complete repair and maintenance for road bikes, mountain bikes, hybrids and commuters.</p>
+        {% if site_settings.contact_email %}
+            <a class="shop-button" href="mailto:{{ site_settings.contact_email }}?subject=Repair%20Inquiry">Request a Repair</a>
+        {% endif %}
+        <div class="workshop-nav">
+            <a href="#services">Repair services</a>
+            <a href="#products">Tools &amp; supplies</a>
+        </div>
     </div>
+    <figure class="workshop-photo">
+        <img src="{% static 'pages/images/workshop.webp' %}" alt="Bicycles undergoing repair in the Wednesday Cycles workshop" width="1600" height="1200" fetchpriority="high">
+        <figcaption>From the workshop / Repair · Restore · Ride</figcaption>
+    </figure>
 </section>
 
 
