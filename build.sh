@@ -7,6 +7,6 @@ python manage.py migrate --noinput
 
 #one offs
 #python manage.py createsuperuser --noinput
-python manage.py shell < seed_repairs.py
+#python manage.py shell < seed_repairs.py
 
 
