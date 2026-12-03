@@ -1,0 +1,5 @@
+{% extends 'admin/change_form.html' %}
+{% block object-tools-items %}
+{% if original and original.status == 'in_stock' and not original.installed_in_id %}<li><a href="{% url 'admin:wc_inventory_sale' original.pk %}">Record sale</a></li>{% endif %}
+{{ block.super }}
+{% endblock %}

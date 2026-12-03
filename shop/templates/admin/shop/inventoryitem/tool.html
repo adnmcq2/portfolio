@@ -1,0 +1,8 @@
+{% extends 'admin/base_site.html' %}
+{% block content %}
+{% for error in errors %}<p class="errornote">{{ error }}</p>{% endfor %}
+{% if preview %}<table><thead><tr><th>Action</th><th>Item</th><th>Category</th></tr></thead><tbody>{% for action,name,category in preview %}<tr><td>{{ action }}</td><td>{{ name }}</td><td>{{ category }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+{% if token %}<input type="hidden" name="token" value="{{ token }}"><p>Preview only. Confirm within 15 minutes.</p><input type="submit" value="Confirm import">{% else %}{{ form.as_p }}<input type="submit" value="Submit">{% endif %}
+</form><p><a href="{% url 'admin:shop_inventoryitem_changelist' %}">Back to inventory</a></p>
+{% endblock %}

@@ -118,3 +118,103 @@ class ProductAdmin(admin.ModelAdmin):
     )
 
     inlines = [ProductPhotoInline]
+
+from .models import Category, InventoryItem, InventoryPhoto
+
+@admin.register(Category)
+class CategoryAdmin(admin.ModelAdmin):
+    search_fields = ("name", "parent__name")
+    list_display = ("name", "parent")
+    autocomplete_fields = ("parent",)
+
+class InventoryPhotoInline(admin.TabularInline):
+    model = InventoryPhoto
+    extra = 0
+
+@admin.register(InventoryItem)
+class InventoryItemAdmin(admin.ModelAdmin):
+    list_display = ("name", "category", "effective_status", "condition", "quantity", "acquisition_cost", "asking_price", "for_sale")
+    list_filter = ("status", "condition", "for_sale")
+    search_fields = ("name", "manufacturer", "model", "workshop_notes")
+    autocomplete_fields = ("category", "installed_in", "removed_from")
+    inlines = [InventoryPhotoInline]
+    fieldsets = ((None, {"fields": ("name", "category", "acquisition_cost", "quantity")}), ("Assessment", {"fields": ("status", "condition", "workshop_notes")}), ("Specifications", {"classes": ("collapse",), "fields": ("manufacturer", "model", "year", "frame_size", "specifications")}), ("Pricing and website", {"classes": ("collapse",), "fields": ("acquisition_date", "additional_expenses", "asking_price", "for_sale", "featured", "description", "display_order")}), ("Relationships", {"classes": ("collapse",), "fields": ("installed_in", "removed_from")}))
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+# Stage 2 inventory administration
+import csv
+from django.urls import path, reverse
+from django.shortcuts import render, redirect, get_object_or_404
+from django.http import HttpResponse, HttpResponseForbidden
+from django.db import transaction
+from django.core import signing
+from django.contrib import messages
+from .inventory_tools import InventoryForm, UploadForm, SaleForm, FIELDS, read_rows, apply_rows
+from .models import Sale
+
+admin.site.unregister(InventoryItem)
+
+@admin.register(InventoryItem)
+class InventoryAdminV2(InventoryItemAdmin):
+    form = InventoryForm
+    change_list_template = 'admin/shop/inventoryitem/change_list.html'
+    change_form_template = 'admin/shop/inventoryitem/change_form.html'
+    fieldsets = ((None, {'fields': ('name','category','acquisition_cost','quantity','paste_specs')}),) + InventoryItemAdmin.fieldsets[1:]
+    list_filter = ('category','status','condition','for_sale')
+    def get_urls(self):
+        return [path('import/',self.admin_site.admin_view(self.import_csv),name='wc_inventory_import'),path('export/',self.admin_site.admin_view(self.export_csv),name='wc_inventory_export'),path('<int:pk>/sale/',self.admin_site.admin_view(self.record_sale),name='wc_inventory_sale')] + super().get_urls()
+    def page(self,request,title,**context):
+        return render(request,'admin/shop/inventoryitem/tool.html',dict(self.admin_site.each_context(request),title=title,opts=self.model._meta,**context))
+    def import_csv(self,request):
+        if not (self.has_add_permission(request) and self.has_change_permission(request)): return HttpResponseForbidden()
+        form=UploadForm(request.POST or None,request.FILES or None)
+        preview=[]; errors=[]; token=None
+        if request.method=='POST':
+            try:
+                if 'token' in request.POST:
+                    rows=signing.loads(request.POST['token'],salt='wc-import',max_age=900)
+                    preview,errors=apply_rows(rows,commit=True)
+                    if not errors:
+                        self.message_user(request,f'Imported {len(preview)} items.')
+                        return redirect('admin:shop_inventoryitem_changelist')
+                elif form.is_valid():
+                    rows=read_rows(form.cleaned_data['file'])
+                    preview,errors=apply_rows(rows)
+                    if not errors and rows: token=signing.dumps(rows,salt='wc-import',compress=True)
+            except (ValidationError,signing.BadSignature) as exc: errors=[str(exc)]
+        return self.page(request,'Import inventory CSV',form=form,preview=preview,errors=errors,token=token)
+    def export_csv(self,request):
+        if not self.has_view_permission(request): return HttpResponseForbidden()
+        response=HttpResponse(content_type='text/csv; charset=utf-8')
+        response['Content-Disposition']='attachment; filename="inventory.csv"'
+        response.write('\ufeff')
+        writer=csv.writer(response); writer.writerow(FIELDS)
+        for obj in self.get_queryset(request):
+            writer.writerow([obj.pk if k=='inventory_id' else str(obj.category).replace(' / ','/') if k=='category_path' else getattr(obj,k) for k in FIELDS])
+        return response
+    def record_sale(self,request,pk):
+        obj=get_object_or_404(InventoryItem,pk=pk)
+        if not self.has_change_permission(request,obj): return HttpResponseForbidden()
+        form=SaleForm(request.POST or None)
+        if request.method=='POST' and form.is_valid():
+            with transaction.atomic():
+                obj=InventoryItem.objects.select_for_update().get(pk=pk)
+                data=form.cleaned_data
+                if obj.status!='in_stock' or obj.installed_in_id or data['quantity']>obj.quantity or obj.installed_components.exists():
+                    form.add_error(None,'Item unavailable, insufficient quantity, or tracked components installed. Resolve assembly before sale.')
+                else:
+                    Sale.objects.create(item=obj,**data)
+                    obj.quantity-=data['quantity']
+                    if not obj.quantity: obj.status='sold'; obj.for_sale=False
+                    obj.full_clean(); obj.save()
+                    self.message_user(request,'Sale recorded.')
+                    return redirect('admin:shop_inventoryitem_change',obj.pk)
+        return self.page(request,f'Record sale: {obj.name}',form=form)
+
+@admin.register(Sale)
+class SaleAdmin(admin.ModelAdmin):
+    list_display=('item','date','quantity','sale_price','selling_fees')
+    def has_add_permission(self,request): return False
+    def has_change_permission(self,request,obj=None): return False
+    def has_delete_permission(self,request,obj=None): return False

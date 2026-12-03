@@ -293,3 +293,93 @@ class ProductPhoto(models.Model):
 
     def __str__(self):
         return f"Photo of {self.product}"
+
+
+class Category(models.Model):
+    name = models.CharField(max_length=100)
+    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children")
+
+    class Meta:
+        verbose_name_plural = "Categories"
+        constraints = [models.UniqueConstraint(fields=["parent", "name"], name="wc_category_sibling_unique"), models.UniqueConstraint(fields=["name"], condition=models.Q(parent__isnull=True), name="wc_category_root_unique")]
+
+    def __str__(self):
+        return f"{self.parent} / {self.name}" if self.parent_id else self.name
+
+    def clean(self):
+        seen = {self.pk} if self.pk else set()
+        node = self.parent
+        while node:
+            if node.pk in seen:
+                raise ValidationError("Circular category relationship.")
+            seen.add(node.pk)
+            node = node.parent
+
+
+class InventoryItem(models.Model):
+    name = models.CharField(max_length=250)
+    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="items")
+    manufacturer = models.CharField(max_length=100, blank=True)
+    model = models.CharField(max_length=100, blank=True)
+    year = models.PositiveIntegerField(null=True, blank=True)
+    frame_size = models.CharField(max_length=50, blank=True)
+    quantity = models.PositiveIntegerField(default=1)
+    status = models.CharField(max_length=20, choices=[("in_stock", "In stock"), ("sold", "Sold"), ("disassembled", "Disassembled"), ("scrapped", "Scrapped")], default="in_stock")
+    condition = models.CharField(max_length=20, choices=[("unassessed", "Unassessed"), ("needs_work", "Needs work"), ("unusable", "Unusable"), ("fair", "Fair"), ("good", "Good"), ("excellent", "Excellent"), ("new", "New")], default="unassessed")
+    acquisition_date = models.DateField(null=True, blank=True)
+    acquisition_cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    additional_expenses = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    asking_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    description = models.TextField(blank=True)
+    specifications = models.TextField(blank=True)
+    workshop_notes = models.TextField(blank=True)
+    for_sale = models.BooleanField(default=False)
+    featured = models.BooleanField(default=False)
+    display_order = models.PositiveIntegerField(default=0)
+    installed_in = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="installed_components")
+    removed_from = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="salvaged_components")
+    legacy_bike_id = models.PositiveIntegerField(null=True, blank=True, unique=True, editable=False)
+    legacy_product_id = models.PositiveIntegerField(null=True, blank=True, unique=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def effective_status(self):
+        return "Installed" if self.installed_in_id else self.get_status_display()
+
+    def clean(self):
+        seen = {self.pk} if self.pk else set()
+        node = self.installed_in
+        while node:
+            if node.pk in seen:
+                raise ValidationError("Circular assembly relationship.")
+            seen.add(node.pk)
+            node = node.installed_in
+        if self.removed_from_id and self.removed_from_id == self.pk:
+            raise ValidationError("An item cannot originate from itself.")
+        if self.installed_in_id and (self.status != "in_stock" or self.for_sale):
+            raise ValidationError("Installed items must be in stock and not for sale.")
+        if self.for_sale and (self.status != "in_stock" or not self.quantity or self.asking_price is None):
+            raise ValidationError("Sale listings require available stock and an asking price.")
+        for field in ("acquisition_cost", "additional_expenses", "asking_price"):
+            value = getattr(self, field)
+            if value is not None and value < 0:
+                raise ValidationError({field: "Must not be negative."})
+
+
+class InventoryPhoto(models.Model):
+    item = models.ForeignKey(InventoryItem, on_delete=models.CASCADE, related_name="photos")
+    image = models.ImageField(upload_to="inventory/")
+    caption = models.CharField(max_length=200, blank=True)
+
+
+class Sale(models.Model):
+    item = models.ForeignKey(InventoryItem, on_delete=models.PROTECT, related_name="sales")
+    date = models.DateField()
+    quantity = models.PositiveIntegerField(default=1)
+    sale_price = models.DecimalField(max_digits=10, decimal_places=2, help_text="Total received for this sale")
+    selling_fees = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+
