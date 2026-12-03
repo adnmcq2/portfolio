@@ -1,0 +1,22 @@
+{% extends "pages/base.html" %}
+{% block content %}
+<a href="{% url section %}">← Back to {{ section_title }}</a>
+<h2>{{ item.name }}</h2>
+<div class="bike-detail">
+<div class="bike-gallery">
+{% for photo in item.photos.all %}<img src="{{ photo.image.url }}" alt="{{ item.name }}" style="max-width:100%">{% if photo.caption %}<p>{{ photo.caption }}</p>{% endif %}{% empty %}<p>No photographs available.</p>{% endfor %}
+</div>
+<div class="bike-information">
+<span class="bike-status status-available">In stock</span>
+<h2>${{ item.asking_price }}</h2>
+<p>{{ item.category }}</p>
+<p>Condition: {{ item.get_condition_display }}</p>
+{% if item.manufacturer %}<p>Manufacturer: {{ item.manufacturer }}</p>{% endif %}
+{% if item.model %}<p>Model: {{ item.model }}</p>{% endif %}
+{% if item.year %}<p>Year: {{ item.year }}</p>{% endif %}
+{% if item.frame_size %}<p>Frame size: {{ item.frame_size }}</p>{% endif %}
+{% if public_specs %}<div class="bike-specifications"><h3>Specifications</h3><pre class="ascii-specs">{{ public_specs }}</pre></div>{% endif %}
+{% if item.description %}<div class="bike-description">{{ item.description|linebreaks }}</div>{% endif %}
+{% if site_settings.contact_email %}<a class="shop-button" href="mailto:{{ site_settings.contact_email }}?subject={{ item.name|urlencode }}">Inquire</a>{% endif %}
+</div></div>
+{% endblock %}

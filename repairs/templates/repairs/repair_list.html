@@ -36,7 +36,7 @@
         {% endif %}
         <div class="workshop-nav">
             <a href="#services">Repair services</a>
-            <a href="#products">Tools &amp; supplies</a>
+            <a href="{% url 'accessories_list' %}">Tools &amp; supplies</a>
         </div>
     </div>
     <figure class="workshop-photo">
@@ -118,117 +118,5 @@
 
 </section>
 
-
-<section id="products">
-
-    <h2>Tools & Supplies</h2>
-
-    <p>
-        Prefer to do it yourself?
-        Tools, components and supplies for the home mechanic.
-    </p>
-
-    <form method="get"
-          action="{% url 'repair_list' %}#products"
-          class="inventory-controls">
-
-        <label for="category">Category:</label>
-
-        <select name="category" id="category">
-
-            <option value="">All products</option>
-
-            {% for value, label in product_categories %}
-
-                <option value="{{ value }}"
-                    {% if selected_category == value %}selected{% endif %}>
-                    {{ label }}
-                </option>
-
-            {% endfor %}
-
-        </select>
-
-        <button type="submit">Filter</button>
-
-        <a class="reset-filters"
-           href="{% url 'repair_list' %}#products">
-            Clear
-        </a>
-
-    </form>
-
-    <div class="bike-grid">
-
-        {% for product in products %}
-
-            <article class="bike-card">
-
-                {% if product.in_stock %}
-
-                    <span class="bike-status status-available">
-                        In stock
-                    </span>
-
-                {% else %}
-
-                    <span class="bike-status status-sold">
-                        Out of stock
-                    </span>
-
-                {% endif %}
-
-                {% with photo=product.photos.all.0 %}
-
-                    {% if photo %}
-
-                        <img src="{{ photo.image.url }}"
-                             alt="{{ product.name }}"
-                             loading="lazy">
-
-                    {% else %}
-
-                        <div class="bike-placeholder">
-                            No photograph available
-                        </div>
-
-                    {% endif %}
-
-                {% endwith %}
-
-                <h3>{{ product.name }}</h3>
-
-                <p>{{ product.manufacturer }}</p>
-
-                {% if product.model %}
-                    <p>{{ product.model }}</p>
-                {% endif %}
-
-                <p>{{ product.get_condition_display }}</p>
-
-                <p>{{ product.description }}</p>
-
-                <p class="bike-price">${{ product.price }}</p>
-
-                {% if product.in_stock and site_settings.contact_email %}
-
-                    <a class="shop-button"
-                       href="mailto:{{ site_settings.contact_email }}?subject={{ product.name|urlencode }}">
-                        Inquire
-                    </a>
-
-                {% endif %}
-
-            </article>
-
-        {% empty %}
-
-            <p>No products currently listed in this category.</p>
-
-        {% endfor %}
-
-    </div>
-
-</section>
 
 {% endblock %}

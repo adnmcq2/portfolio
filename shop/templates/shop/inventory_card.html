@@ -1,0 +1,11 @@
+<article class="bike-card">
+<span class="bike-status status-available">In stock</span>
+<a href="{% url 'inventory_detail' item.pk %}">
+{% with photo=item.photos.all.0 %}{% if photo %}<img src="{{ photo.image.url }}" alt="{{ item.name }}" loading="lazy">{% else %}<div class="bike-placeholder">No photograph available</div>{% endif %}{% endwith %}
+</a>
+<h3><a href="{% url 'inventory_detail' item.pk %}">{{ item.name }}</a></h3>
+<p>{{ item.category }}</p>
+{% if item.frame_size %}<p>Frame size: {{ item.frame_size }}</p>{% endif %}
+<p>Condition: {{ item.get_condition_display }}</p>
+<p class="bike-price">${{ item.asking_price }}</p>
+</article>

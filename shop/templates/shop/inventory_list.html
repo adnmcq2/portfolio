@@ -1,0 +1,152 @@
+{% extends "pages/base.html" %}
+
+{% block content %}
+
+<h2>{{ title }}</h2>
+
+<p>Browse our current inventory.</p>
+
+<form method="get" class="inventory-controls">
+<label for="q">Search:</label><input id="q" name="q" value="{{ q }}">
+
+
+    <label for="manufacturer">Manufacturer:</label>
+<!--Manufacturer search-->
+<select name="manufacturer" id="manufacturer"
+        onchange="this.form.submit()">
+
+    <option value="">All manufacturers</option>
+
+    {% for name in manufacturers %}
+        <option value="{{ name }}"
+            {% if manufacturer == name %}selected{% endif %}>
+            {{ name }}
+        </option>
+    {% endfor %}
+
+</select>
+
+
+    <label for="category">Category:</label>
+<!--Category search-->
+<select name="category" id="category"
+        onchange="this.form.submit()">
+
+    <option value="">All categories</option>
+
+    {% for value, label in categories %}
+        <option value="{{ value }}"
+            {% if category == value %}selected{% endif %}>
+            {{ label }}
+        </option>
+    {% endfor %}
+
+</select>
+
+<!--    Frame size search-->
+
+{% if is_bicycles %}
+    <label for="frame_size">Frame size:</label>
+
+<select name="frame_size" id="frame_size"
+        onchange="this.form.submit()">
+
+    <option value="">All sizes</option>
+
+    {% for size in frame_sizes %}
+        <option value="{{ size }}"
+            {% if frame_size == size %}selected{% endif %}>
+            {{ size }}
+        </option>
+    {% endfor %}
+
+</select>
+
+{% endif %}
+<!--    Condition search-->
+    <label for="condition">Condition:</label>
+
+<select name="condition" id="condition"
+        onchange="this.form.submit()">
+
+    <option value="">All conditions</option>
+
+    {% for value, label in conditions %}
+        <option value="{{ value }}"
+            {% if condition == value %}selected{% endif %}>
+            {{ label }}
+        </option>
+    {% endfor %}
+
+</select>
+
+    <label for="sort">Sort by:</label>
+
+    <select name="sort" id="sort" onchange="this.form.submit()">
+
+        <option value="newest" {% if sort == "newest" %}selected{% endif %}>
+            Recently added
+        </option>
+
+        <option value="price_asc" {% if sort == "price_asc" %}selected{% endif %}>
+            Price: Low to high
+        </option>
+
+        <option value="price_desc" {% if sort == "price_desc" %}selected{% endif %}>
+            Price: High to low
+        </option>
+
+        <option value="year_asc" {% if sort == "year_asc" %}selected{% endif %}>
+            Oldest first
+        </option>
+
+        <option value="year_desc" {% if sort == "year_desc" %}selected{% endif %}>
+            Newest first
+        </option>
+
+        <option value="manufacturer" {% if sort == "manufacturer" %}selected{% endif %}>
+            Manufacturer: A–Z
+        </option>
+
+    </select>
+
+
+<!--    Min Max price-->
+
+    <label for="min_price">Min price:</label>
+
+<input type="number"
+       name="min_price"
+       id="min_price"
+       min="0"
+       max="999999.99"
+       step="0.01"
+       placeholder="No min"
+       value="{{ min_price }}">
+
+<label for="max_price">Max price:</label>
+
+<input type="number"
+       name="max_price"
+       id="max_price"
+       min="0"
+       max="999999.99"
+       step="0.01"
+       placeholder="No max"
+       value="{{ max_price }}">
+
+    <button type="submit">Apply</button>
+
+<a href="{% url section %}" class="reset-filters">
+    Clear filters
+</a>
+</form>
+
+<p class="inventory-count">
+    {{ items|length }} item{{ items|length|pluralize }} found
+</p>
+
+<div class="bike-grid">
+{% for item in items %}{% include "shop/inventory_card.html" %}{% empty %}<p>No items match your selection.</p>{% endfor %}
+</div>
+{% endblock %}

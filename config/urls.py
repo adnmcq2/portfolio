@@ -16,6 +16,7 @@ Including another URLconf
 """
 
 from django.contrib import admin
+from shop import views as shop_views
 from django.urls import path, include
 
 from django.conf import settings
@@ -23,6 +24,9 @@ from django.conf.urls.static import static
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("parts/", shop_views.parts_list, name="parts_list"),
+    path("tools-and-accessories/", shop_views.accessories_list, name="accessories_list"),
+    path("inventory/<int:pk>/", shop_views.inventory_detail, name="inventory_detail"),
     path("bikes/", include("shop.urls")),
     path("", include("pages.urls")),
     path("repairs/", include("repairs.urls")),

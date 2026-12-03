@@ -10,10 +10,10 @@
             <a class="text-link" href="{% url 'bike_list' %}">Browse bicycles →</a>
         </div>
     </div>
-    {% with bike=featured_bikes.0 %}
-        {% with photo=bike.photos.all.0 %}
+    {% with item=featured_items.0 %}
+        {% with photo=item.photos.all.0 %}
             {% if photo %}
-                <figure class="hero-photo"><a href="{% url 'bike_detail' bike.pk %}"><img src="{{ photo.image.url }}" alt="{{ bike.manufacturer }} {{ bike.model }}"></a><figcaption>From the inventory / {{ bike.manufacturer }} {{ bike.model }}</figcaption></figure>
+                <figure class="hero-photo"><a href="{% url 'inventory_detail' item.pk %}"><img src="{{ photo.image.url }}" alt="{{ item.name }}"></a><figcaption>From the inventory / {{ item.name }}</figcaption></figure>
             {% else %}
                 <div class="hero-fallback"><span>WC / DC</span><strong>Repair.<br>Restore.<br>Ride.</strong></div>
             {% endif %}
@@ -27,8 +27,8 @@
 <section class="featured">
     <p class="eyebrow">02 / The inventory</p>
     <div class="section-heading"><h2>What's in the shop?</h2><a class="text-link" href="{% url 'bike_list' %}">All bicycles →</a></div>
-    {% if featured_bikes %}<div class="bike-grid">{% for bike in featured_bikes %}{% include "shop/bike_card.html" with bike=bike %}{% endfor %}</div>
-    {% else %}<p>New bicycles coming soon. Check out our current inventory.</p>{% endif %}
+    {% if featured_items %}<div class="bike-grid">{% for item in featured_items %}{% include "shop/inventory_card.html" with item=item %}{% endfor %}</div>
+    {% else %}<p>New inventory coming soon. Check out our current inventory.</p>{% endif %}
 </section>
 <section class="workshop-intro about-shop">
     <div><p class="eyebrow">03 / About us</p><h2>No carbon fiber required.</h2></div>

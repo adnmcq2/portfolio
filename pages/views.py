@@ -1,16 +1,5 @@
-from shop.models import Bike
-
 from django.shortcuts import render
-
+from shop.views import public_inventory
 
 def home(request):
-    featured_bikes = (
-        Bike.objects
-        .filter(featured=True, status="available")
-        .prefetch_related("photos")
-        .order_by("-created_at")[:3]
-    )
-
-    return render(request, "pages/home.html", {
-        "featured_bikes": featured_bikes,
-    })
+    return render(request, 'pages/home.html', {'featured_items':public_inventory().filter(featured=True).order_by('-created_at')[:3]})
