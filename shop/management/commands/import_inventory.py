@@ -20,18 +20,25 @@ class Command(BaseCommand):
         try:
             with (root/'inventory.csv').open(encoding='utf-8-sig',newline='') as f:
                 reader=csv.DictReader(f)
-                if not reader.fieldnames or not {'inventory_reference','name','category_path'} <= set(reader.fieldnames) or set(reader.fieldnames)-set(FIELDS)-{'photos'} or len(set(reader.fieldnames))!=len(reader.fieldnames):
+                if not reader.fieldnames or not {'inventory_reference'} <= set(reader.fieldnames) or set(reader.fieldnames)-set(FIELDS)-{'photos','photo_action'} or len(set(reader.fieldnames))!=len(reader.fieldnames):
                     raise CommandError('Invalid CSV headers.')
                 rows=list(reader)
             if len(rows)>500: raise CommandError('Maximum 500 rows.')
-            jobs=[]; clean=[]
+            jobs=[]; clean=[]; replacements={}
             for index,row in enumerate(rows,1):
                 if None in row or None in row.values(): raise CommandError('Malformed row.')
                 if not row['inventory_reference'].strip():
                     if not opts['batch_id']: raise CommandError('Blank references require --batch-id; reuse it for retries.')
                     row['inventory_reference']='I-'+hashlib.sha256(f"{opts['batch_id']}:{index}".encode()).hexdigest()[:24].upper()
                 ref=row['inventory_reference'].strip(); row['inventory_reference']=ref
-                for name in row.pop('photos','').split(';'):
+                action=row.pop('photo_action','').strip().lower() or 'append'
+                names=row.pop('photos','').split(';')
+                if action not in ('keep','append','replace'): raise CommandError('Invalid photo_action.')
+                if action == 'keep' and any(n.strip() for n in names): raise CommandError('Keep cannot include photos.')
+                if action == 'replace':
+                    if not any(n.strip() for n in names): raise CommandError('Replace requires new photos.')
+                    replacements[ref]=set()
+                for name in names:
                     name=name.strip()
                     if not name: continue
                     path=(photo_dir/name).resolve()
@@ -40,11 +47,12 @@ class Command(BaseCommand):
                     with Image.open(BytesIO(raw)) as im:
                         im=ImageOps.exif_transpose(im).convert('RGB'); im.thumbnail((1800,1800)); out=BytesIO(); im.save(out,format='JPEG',quality=85)
                     jobs.append((ref,digest,out.getvalue()))
+                    if ref in replacements: replacements[ref].add(digest)
                 clean.append(row)
             preview,errors=apply_rows(clean)
             if errors: raise CommandError('\n'.join(errors))
             for action,name,category in preview: self.stdout.write(f'{action}: {name} ({category})')
-            self.stdout.write(f'{len(jobs)} photo associations validated.')
+            self.stdout.write(f'{len(jobs)} photo associations validated; {len(replacements)} photo replacements.')
             if opts['dry_run']: return
             # Commit metadata first; upload individually so interrupted runs can resume.
             _,errors=apply_rows(clean,commit=True)
@@ -54,5 +62,7 @@ class Command(BaseCommand):
                 if InventoryPhoto.objects.filter(item=item,source_hash=digest).exists(): continue
                 photo=InventoryPhoto(item=item,source_hash=digest)
                 photo.image.save(f'{digest}.jpg',ContentFile(raw),save=True)
+            for ref,digests in replacements.items():
+                InventoryPhoto.objects.filter(item__inventory_reference=ref).exclude(source_hash__in=digests).delete()
             self.stdout.write(self.style.SUCCESS('Import complete.'))
         except (OSError,ValueError) as exc: raise CommandError(str(exc)) from exc

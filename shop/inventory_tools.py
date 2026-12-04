@@ -70,7 +70,7 @@ def read_rows(upload):
     if upload.size > 500000: raise ValidationError('CSV must be under 500 KB.')
     try:
         reader = csv.DictReader(io.StringIO(upload.read().decode('utf-8-sig')))
-        if not reader.fieldnames or not {'name','category_path'} <= set(reader.fieldnames): raise ValidationError('CSV requires name and category_path headers.')
+        if not reader.fieldnames or not ({'inventory_id','inventory_reference'} & set(reader.fieldnames)): raise ValidationError('CSV requires inventory_id or inventory_reference.')
         if len(set(reader.fieldnames)) != len(reader.fieldnames) or set(reader.fieldnames)-set(FIELDS): raise ValidationError('Duplicate or unknown CSV headers.')
         rows = list(reader)
         if len(rows)>500: raise ValidationError('Maximum 500 rows per import.')
@@ -105,7 +105,11 @@ def apply_rows(rows,commit=False):
                             if value.strip(): obj.category=category_for(value)
                             continue
                         if not value.strip(): continue
-                        if key in ('for_sale','featured'):
+                        if value == '__CLEAR__':
+                            field = obj._meta.get_field(key)
+                            if key == 'inventory_reference' or not field.blank: raise ValidationError(f'Cannot clear {key}.')
+                            value = None if field.null else ''
+                        elif key in ('for_sale','featured'):
                             if value.lower() not in ('true','false','1','0','yes','no'): raise ValidationError(f'Invalid boolean: {key}')
                             value=value.lower() in ('true','1','yes')
                         elif key=='condition': value=value.lower().replace(' ','_')

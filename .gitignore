@@ -29,3 +29,7 @@ wednesday_inventory_backup*.zip
 # Temporary restoration settings
 config/restore_test_settings.py
 restore_test_media/
+
+config/merge_test_settings.py
+db_merge_test.sqlite3
+merge_test_media/
