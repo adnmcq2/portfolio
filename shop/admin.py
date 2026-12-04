@@ -151,7 +151,8 @@ from django.db import transaction
 from django.core import signing
 from django.contrib import messages
 from .inventory_tools import InventoryForm, UploadForm, SaleForm, FIELDS, read_rows, apply_rows
-from .models import Sale
+from .models import Sale, InventoryMovement
+from .assembly import AssemblyForm, apply_assembly, sell_inventory
 
 admin.site.unregister(InventoryItem)
 
@@ -160,10 +161,32 @@ class InventoryAdminV2(InventoryItemAdmin):
     form = InventoryForm
     change_list_template = 'admin/shop/inventoryitem/change_list.html'
     change_form_template = 'admin/shop/inventoryitem/change_form.html'
-    fieldsets = ((None, {'fields': ('name','category','acquisition_cost','quantity','paste_specs')}),) + InventoryItemAdmin.fieldsets[1:]
+    fieldsets = ((None, {'fields': ('inventory_reference','name','category','acquisition_cost','quantity','paste_specs')}),) + InventoryItemAdmin.fieldsets[1:]
+    search_fields = InventoryItemAdmin.search_fields + ('inventory_reference',)
+    list_display = ('inventory_reference',) + InventoryItemAdmin.list_display
     list_filter = ('category','status','condition','for_sale')
+    list_display = ('inventory_reference','name','category','effective_status','condition','quantity','installed_in','asking_price','for_sale')
+    list_editable = ('asking_price','for_sale')
+    list_display_links = ('inventory_reference','name')
+    actions = ['unlist_items']
+    @admin.action(description='Remove selected items from public sale')
+    def unlist_items(self, request, queryset):
+        queryset.update(for_sale=False)
+    def get_changelist_form(self, request, **kwargs):
+        kwargs.setdefault('form', forms.ModelForm)
+        return super().get_changelist_form(request, **kwargs)
+    readonly_fields = ('installed_in','removed_from','tracked_components','movement_history')
+    autocomplete_fields = ('category',)
+    fieldsets = fieldsets + (('Tracked components and history', {'fields': ('tracked_components','movement_history')}),)
+    @admin.display(description='Installed components')
+    def tracked_components(self,obj):
+        return '; '.join(f'{i.inventory_reference}: {i.name}' for i in obj.installed_components.all()) if obj.pk else '—'
+    @admin.display(description='Movement history')
+    def movement_history(self,obj):
+        return '; '.join(f'{m.created_at:%Y-%m-%d}: {m.action} ({m.from_parent or "stock"} → {m.to_parent or "stock"})' for m in obj.movements.select_related('from_parent','to_parent').order_by('-created_at')[:30]) if obj.pk else '—'
+
     def get_urls(self):
-        return [path('import/',self.admin_site.admin_view(self.import_csv),name='wc_inventory_import'),path('export/',self.admin_site.admin_view(self.export_csv),name='wc_inventory_export'),path('<int:pk>/sale/',self.admin_site.admin_view(self.record_sale),name='wc_inventory_sale')] + super().get_urls()
+        return [path('<int:pk>/assembly/',self.admin_site.admin_view(self.assembly),name='wc_inventory_assembly'),path('import/',self.admin_site.admin_view(self.import_csv),name='wc_inventory_import'),path('export/',self.admin_site.admin_view(self.export_csv),name='wc_inventory_export'),path('<int:pk>/sale/',self.admin_site.admin_view(self.record_sale),name='wc_inventory_sale')] + super().get_urls()
     def page(self,request,title,**context):
         return render(request,'admin/shop/inventoryitem/tool.html',dict(self.admin_site.each_context(request),title=title,opts=self.model._meta,**context))
     def import_csv(self,request):
@@ -193,23 +216,28 @@ class InventoryAdminV2(InventoryItemAdmin):
         for obj in self.get_queryset(request):
             writer.writerow([obj.pk if k=='inventory_id' else str(obj.category).replace(' / ','/') if k=='category_path' else getattr(obj,k) for k in FIELDS])
         return response
+    def assembly(self,request,pk):
+        obj=get_object_or_404(InventoryItem,pk=pk)
+        if not (self.has_change_permission(request,obj) and self.has_add_permission(request)): return HttpResponseForbidden()
+        form=AssemblyForm(request.POST or None)
+        if request.method=='POST' and form.is_valid():
+            try:
+                apply_assembly(pk,form.cleaned_data)
+                self.message_user(request,'Assembly updated.')
+                return redirect('admin:shop_inventoryitem_change',pk)
+            except ValidationError as exc: form.add_error(None,exc)
+        return self.page(request,f'Assembly: {obj.name}',form=form)
     def record_sale(self,request,pk):
         obj=get_object_or_404(InventoryItem,pk=pk)
         if not self.has_change_permission(request,obj): return HttpResponseForbidden()
         form=SaleForm(request.POST or None)
         if request.method=='POST' and form.is_valid():
-            with transaction.atomic():
-                obj=InventoryItem.objects.select_for_update().get(pk=pk)
-                data=form.cleaned_data
-                if obj.status!='in_stock' or obj.installed_in_id or data['quantity']>obj.quantity or obj.installed_components.exists():
-                    form.add_error(None,'Item unavailable, insufficient quantity, or tracked components installed. Resolve assembly before sale.')
-                else:
-                    Sale.objects.create(item=obj,**data)
-                    obj.quantity-=data['quantity']
-                    if not obj.quantity: obj.status='sold'; obj.for_sale=False
-                    obj.full_clean(); obj.save()
-                    self.message_user(request,'Sale recorded.')
-                    return redirect('admin:shop_inventoryitem_change',obj.pk)
+            try:
+                sell_inventory(pk, form.cleaned_data)
+                self.message_user(request,'Sale recorded.')
+                return redirect('admin:shop_inventoryitem_change',pk)
+            except ValidationError as exc:
+                form.add_error(None,exc)
         return self.page(request,f'Record sale: {obj.name}',form=form)
 
 @admin.register(Sale)

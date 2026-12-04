@@ -1,4 +1,5 @@
-from django.db import models
+from django.db import models, transaction
+from uuid import uuid4
 from django.core.exceptions import ValidationError
 
 
@@ -317,6 +318,7 @@ class Category(models.Model):
 
 
 class InventoryItem(models.Model):
+    inventory_reference = models.CharField(max_length=40, null=True, blank=True, unique=True)
     name = models.CharField(max_length=250)
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="items")
     manufacturer = models.CharField(max_length=100, blank=True)
@@ -342,6 +344,24 @@ class InventoryItem(models.Model):
     legacy_product_id = models.PositiveIntegerField(null=True, blank=True, unique=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(for_sale=False) | (models.Q(status='in_stock', quantity__gt=0, installed_in__isnull=True, asking_price__isnull=False) & models.Q(asking_price__gte=0)), name='wc_valid_listing'),
+            models.CheckConstraint(condition=models.Q(installed_in__isnull=True) | models.Q(status='in_stock', quantity=1, for_sale=False), name='wc_valid_install'),
+            models.CheckConstraint(condition=~models.Q(installed_in=models.F('pk')), name='wc_no_self_install'),
+        ]
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        old = type(self).objects.select_for_update().filter(pk=self.pk).first() if self.pk else None
+        if not self.inventory_reference:
+            self.inventory_reference = 'I-' + uuid4().hex[:16].upper()
+        self.full_clean()
+        super().save(*args, **kwargs)
+        before = old.installed_in_id if old else None
+        if before != self.installed_in_id:
+            InventoryMovement.objects.create(item=self, from_parent_id=before, to_parent_id=self.installed_in_id, action='transfer' if before and self.installed_in_id else 'install' if self.installed_in_id else 'remove')
+
     def __str__(self):
         return self.name
 
@@ -357,6 +377,13 @@ class InventoryItem(models.Model):
                 raise ValidationError("Circular assembly relationship.")
             seen.add(node.pk)
             node = node.installed_in
+        if self.installed_in_id:
+            if self.quantity != 1 or self.condition == 'unusable':
+                raise ValidationError('Install only one usable component per record.')
+            if self.installed_in.status != 'in_stock' or self.installed_in.quantity != 1:
+                raise ValidationError('Parent must be a single in-stock assembly.')
+        if self.pk and self.installed_components.exists() and (self.status != 'in_stock' or self.quantity != 1):
+            raise ValidationError('Resolve installed components first.')
         if self.removed_from_id and self.removed_from_id == self.pk:
             raise ValidationError("An item cannot originate from itself.")
         if self.installed_in_id and (self.status != "in_stock" or self.for_sale):
@@ -370,6 +397,7 @@ class InventoryItem(models.Model):
 
 
 class InventoryPhoto(models.Model):
+    source_hash = models.CharField(max_length=64, blank=True, editable=False)
     item = models.ForeignKey(InventoryItem, on_delete=models.CASCADE, related_name="photos")
     image = models.ImageField(upload_to="inventory/")
     caption = models.CharField(max_length=200, blank=True)
@@ -383,3 +411,10 @@ class Sale(models.Model):
     selling_fees = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
 
+
+class InventoryMovement(models.Model):
+    item = models.ForeignKey(InventoryItem, on_delete=models.PROTECT, related_name='movements')
+    from_parent = models.ForeignKey(InventoryItem, null=True, blank=True, on_delete=models.PROTECT, related_name='+')
+    to_parent = models.ForeignKey(InventoryItem, null=True, blank=True, on_delete=models.PROTECT, related_name='+')
+    action = models.CharField(max_length=20)
+    created_at = models.DateTimeField(auto_now_add=True)

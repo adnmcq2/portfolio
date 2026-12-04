@@ -6,7 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 from .models import Category, InventoryItem, Sale
 
-FIELDS = ('inventory_id','name','category_path','quantity','condition','acquisition_cost','acquisition_date','asking_price','for_sale','specifications','workshop_notes','manufacturer','model','year','frame_size','description','additional_expenses','featured','status')
+FIELDS = ('inventory_id','inventory_reference','name','category_path','quantity','condition','acquisition_cost','acquisition_date','asking_price','for_sale','specifications','workshop_notes','manufacturer','model','year','frame_size','description','additional_expenses','featured','status')
 
 def category_for(path):
     parent = None
@@ -90,7 +90,15 @@ def apply_rows(rows,commit=False):
                         if pk in seen: raise ValidationError('Duplicate inventory ID in file.')
                         seen.add(pk)
                         obj=InventoryItem.objects.select_for_update().get(pk=int(pk))
-                    else: obj=InventoryItem()
+                    else:
+                        ref=row.get('inventory_reference','').strip()
+                        obj=InventoryItem.objects.select_for_update().filter(inventory_reference=ref).first() if ref else None
+                        obj=obj or InventoryItem()
+                    ref=row.get('inventory_reference','').strip()
+                    if pk and ref and obj.inventory_reference and obj.inventory_reference != ref: raise ValidationError('ID and reference disagree.')
+                    if ref:
+                        if ('ref',ref) in seen: raise ValidationError('Duplicate reference in file.')
+                        seen.add(('ref',ref))
                     for key,value in row.items():
                         if key=='inventory_id': continue
                         if key=='category_path':
@@ -102,10 +110,11 @@ def apply_rows(rows,commit=False):
                             value=value.lower() in ('true','1','yes')
                         elif key=='condition': value=value.lower().replace(' ','_')
                         setattr(obj,key,value)
+                    existed = bool(obj.pk)
                     obj.full_clean()
                     if obj.quantity < 1 and obj.status=='in_stock': raise ValidationError('In-stock quantity must be positive.')
                     obj.save()
-                    preview.append(('Update' if pk else 'Create',obj.name,str(obj.category)))
+                    preview.append(('Update' if existed else 'Create',obj.name,str(obj.category)))
             except (ValidationError,ValueError,InventoryItem.DoesNotExist) as exc: errors.append(f'Row {line}: {exc}')
         if errors or not commit: transaction.set_rollback(True)
     return preview,errors
