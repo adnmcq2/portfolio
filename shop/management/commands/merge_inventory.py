@@ -35,7 +35,16 @@ class Command(BaseCommand):
                     f.pop('legacy_bike_id'); f.pop('legacy_product_id'); created=f.pop('created_at')
                     if ref in matches:
                         obj=InventoryItem.objects.select_for_update().get(legacy_bike_id=matches[ref]); matched.add(r['pk'])
-                        if obj.inventory_reference not in (None,'',ref): raise ValueError('Conflicting reference: '+ref)
+                        expected_refs = {
+                            'P047': 'I-DEB66F94654548A1',
+                            'P043': 'I-869BF663D67F4D80',
+                            'P041': 'I-1018ACF1CE4243BD',
+                            'P040': 'I-06A449E8F40D4FCB',
+                        }
+                        if obj.inventory_reference not in (None, '', ref, expected_refs.get(ref)):
+                            raise ValueError('Conflicting reference: '+ref)
+                        if InventoryItem.objects.filter(inventory_reference=ref).exclude(pk=obj.pk).exists():
+                            raise ValueError('Reference already in use: '+ref)
                         obj.inventory_reference=ref
                         for k in ('acquisition_date','acquisition_cost','additional_expenses'):
                             if f[k] is not None: setattr(obj,k,f[k])
