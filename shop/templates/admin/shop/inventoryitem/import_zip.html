@@ -1,0 +1,13 @@
+{% extends 'admin/base_site.html' %}
+{% block content %}
+<p><a href="{% url 'admin:shop_inventoryitem_changelist' %}">← Back to inventory</a></p>
+<p>Upload a ZIP containing inventory.csv and a photos/ folder. Maximum 40 MB.</p>
+{% if error %}<p class="errornote" style="white-space:pre-wrap">{{ error }}</p>{% endif %}
+{% if preview %}<h2>Import preview</h2><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ preview }}</pre>{% endif %}
+<form method="post" enctype="multipart/form-data">
+{% csrf_token %}
+{% if token %}<p>Select the same ZIP again to confirm. Preview expires after 15 minutes. No file is retained on the server between requests.</p>{% endif %}
+{{ form.as_p }}
+{% if token %}<input type="hidden" name="token" value="{{ token }}"><button type="submit" name="action" value="commit">Confirm import</button> <a href="{% url 'admin:wc_inventory_import_zip' %}">Cancel</a>{% else %}<button type="submit" name="action" value="preview">Preview import</button>{% endif %}
+</form>
+{% endblock %}

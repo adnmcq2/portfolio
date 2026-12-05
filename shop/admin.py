@@ -153,6 +153,7 @@ from django.contrib import messages
 from .inventory_tools import InventoryForm, UploadForm, SaleForm, FIELDS, read_rows, apply_rows
 from .models import Sale, InventoryMovement
 from .assembly import AssemblyForm, apply_assembly, sell_inventory
+from .browser_import import import_zip
 
 admin.site.unregister(InventoryItem)
 
@@ -186,9 +187,11 @@ class InventoryAdminV2(InventoryItemAdmin):
         return '; '.join(f'{m.created_at:%Y-%m-%d}: {m.action} ({m.from_parent or "stock"} → {m.to_parent or "stock"})' for m in obj.movements.select_related('from_parent','to_parent').order_by('-created_at')[:30]) if obj.pk else '—'
 
     def get_urls(self):
-        return [path('<int:pk>/assembly/',self.admin_site.admin_view(self.assembly),name='wc_inventory_assembly'),path('import/',self.admin_site.admin_view(self.import_csv),name='wc_inventory_import'),path('export/',self.admin_site.admin_view(self.export_csv),name='wc_inventory_export'),path('<int:pk>/sale/',self.admin_site.admin_view(self.record_sale),name='wc_inventory_sale')] + super().get_urls()
+        return [path('import-zip/', self.admin_site.admin_view(self.import_zip), name='wc_inventory_import_zip'), path('<int:pk>/assembly/',self.admin_site.admin_view(self.assembly),name='wc_inventory_assembly'),path('import/',self.admin_site.admin_view(self.import_csv),name='wc_inventory_import'),path('export/',self.admin_site.admin_view(self.export_csv),name='wc_inventory_export'),path('<int:pk>/sale/',self.admin_site.admin_view(self.record_sale),name='wc_inventory_sale')] + super().get_urls()
     def page(self,request,title,**context):
         return render(request,'admin/shop/inventoryitem/tool.html',dict(self.admin_site.each_context(request),title=title,opts=self.model._meta,**context))
+    def import_zip(self, request):
+        return import_zip(self, request)
     def import_csv(self,request):
         if not (self.has_add_permission(request) and self.has_change_permission(request)): return HttpResponseForbidden()
         form=UploadForm(request.POST or None,request.FILES or None)

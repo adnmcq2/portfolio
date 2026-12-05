@@ -1,5 +1,6 @@
 {% extends 'admin/change_list.html' %}
 {% block object-tools-items %}
+{% if request.user.is_superuser %}<li><a href="{% url 'admin:wc_inventory_import_zip' %}">Import Inventory ZIP</a></li>{% endif %}
 <li><a href="{% url 'admin:wc_inventory_import' %}">Import CSV</a></li>
 <li><a href="{% url 'admin:wc_inventory_export' %}">Export CSV</a></li>
 {{ block.super }}
