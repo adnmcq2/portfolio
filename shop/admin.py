@@ -154,6 +154,7 @@ from .inventory_tools import InventoryForm, UploadForm, SaleForm, FIELDS, read_r
 from .models import Sale, InventoryMovement
 from .assembly import AssemblyForm, apply_assembly, sell_inventory
 from .browser_import import import_zip
+from .browser_backup import download_backup
 
 admin.site.unregister(InventoryItem)
 
@@ -187,7 +188,41 @@ class InventoryAdminV2(InventoryItemAdmin):
         return '; '.join(f'{m.created_at:%Y-%m-%d}: {m.action} ({m.from_parent or "stock"} → {m.to_parent or "stock"})' for m in obj.movements.select_related('from_parent','to_parent').order_by('-created_at')[:30]) if obj.pk else '—'
 
     def get_urls(self):
-        return [path('import-zip/', self.admin_site.admin_view(self.import_zip), name='wc_inventory_import_zip'), path('<int:pk>/assembly/',self.admin_site.admin_view(self.assembly),name='wc_inventory_assembly'),path('import/',self.admin_site.admin_view(self.import_csv),name='wc_inventory_import'),path('export/',self.admin_site.admin_view(self.export_csv),name='wc_inventory_export'),path('<int:pk>/sale/',self.admin_site.admin_view(self.record_sale),name='wc_inventory_sale')] + super().get_urls()
+        return [
+            path(
+                'backup/',
+                self.admin_site.admin_view(self.download_backup),
+                name='wc_inventory_backup',
+            ),
+            path(
+                'import-zip/',
+                self.admin_site.admin_view(self.import_zip),
+                name='wc_inventory_import_zip',
+            ),
+            path(
+                '<int:pk>/assembly/',
+                self.admin_site.admin_view(self.assembly),
+                name='wc_inventory_assembly',
+            ),
+            path(
+                'import/',
+                self.admin_site.admin_view(self.import_csv),
+                name='wc_inventory_import',
+            ),
+            path(
+                'export/',
+                self.admin_site.admin_view(self.export_csv),
+                name='wc_inventory_export',
+            ),
+            path(
+                '<int:pk>/sale/',
+                self.admin_site.admin_view(self.record_sale),
+                name='wc_inventory_sale',
+            ),
+        ] + super().get_urls()
+
+    def download_backup(self, request):
+        return download_backup(self, request)
     def page(self,request,title,**context):
         return render(request,'admin/shop/inventoryitem/tool.html',dict(self.admin_site.each_context(request),title=title,opts=self.model._meta,**context))
     def import_zip(self, request):
