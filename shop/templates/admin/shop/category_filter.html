@@ -1,0 +1,141 @@
+<details open>
+    <summary>By {{ title }}</summary>
+
+    <ul id="wc-category-tree"
+        style="list-style:none; padding-left:12px;">
+
+        {% for choice in choices %}
+
+        <li
+            data-id="{{ choice.id }}"
+            data-parent="{{ choice.parent }}"
+            data-depth="{{ choice.depth }}"
+            data-selected="{{ choice.selected|yesno:'true,false' }}"
+            style="padding-left:{{ choice.depth }}em;
+                   margin:5px 0;"
+            {% if choice.selected %}class="selected"{% endif %}
+        >
+
+            {% if choice.has_children %}
+                <button
+                    type="button"
+                    class="wc-category-toggle"
+                    aria-expanded="false"
+                    aria-label="Expand category"
+                    style="background:none;
+                           border:none;
+                           color:inherit;
+                           cursor:pointer;
+                           padding:0;
+                           width:16px;"
+                >▸</button>
+            {% endif %}
+
+            <a href="{{ choice.query_string|iriencode }}">
+                {{ choice.display }}
+            </a>
+
+        </li>
+
+        {% endfor %}
+
+    </ul>
+</details>
+
+<script>
+(function () {
+    const tree = document.getElementById('wc-category-tree');
+    if (!tree) return;
+
+    const rows = Array.from(tree.querySelectorAll('li[data-id]'));
+    const expanded = new Set();
+    const storageKey = 'wc-expanded-inventory-categories';
+
+    try {
+        JSON.parse(
+            sessionStorage.getItem(storageKey) || '[]'
+        ).forEach(id => expanded.add(id));
+    } catch (error) {}
+
+    const byId = new Map(
+        rows.map(row => [row.dataset.id, row])
+    );
+
+    // Expand ancestors of the currently selected category.
+    const selected = rows.find(
+        row => row.dataset.selected === 'true'
+    );
+
+    if (selected) {
+        let parent = selected.dataset.parent;
+
+        while (parent && byId.has(parent)) {
+            expanded.add(parent);
+            parent = byId.get(parent).dataset.parent;
+        }
+    }
+
+    function refresh() {
+        rows.forEach(row => {
+            let parent = row.dataset.parent;
+            let visible = true;
+
+            while (parent) {
+                if (!expanded.has(parent)) {
+                    visible = false;
+                    break;
+                }
+
+                parent = byId.get(parent)?.dataset.parent || '';
+            }
+
+            row.style.display = visible ? '' : 'none';
+
+            const button = row.querySelector(
+                '.wc-category-toggle'
+            );
+
+            if (button) {
+                const isExpanded = expanded.has(row.dataset.id);
+
+                button.textContent = isExpanded ? '▾' : '▸';
+                button.setAttribute('aria-expanded', isExpanded);
+                button.setAttribute(
+                    'aria-label',
+                    isExpanded ? 'Collapse category' : 'Expand category'
+                );
+            }
+        });
+
+        try {
+            sessionStorage.setItem(
+                storageKey,
+                JSON.stringify([...expanded])
+            );
+        } catch (error) {}
+    }
+
+    rows.forEach(row => {
+        const button = row.querySelector(
+            '.wc-category-toggle'
+        );
+
+        if (!button) return;
+
+        button.addEventListener('click', function () {
+            const id = row.dataset.id;
+
+            if (expanded.has(id)) {
+                expanded.delete(id);
+            } else {
+                expanded.add(id);
+            }
+
+            refresh();
+        });
+    });
+
+    refresh();
+})();
+</script>
+

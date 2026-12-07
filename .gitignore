@@ -33,3 +33,8 @@ restore_test_media/
 config/merge_test_settings.py
 db_merge_test.sqlite3
 merge_test_media/
+
+# Disaster recovery testing
+config/recovery_test_settings.py
+db_recovery_test.sqlite3
+recovery_test_media/

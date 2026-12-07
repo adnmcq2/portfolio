@@ -1,7 +1,11 @@
 from django.contrib import admin
 from django import forms
 from django.core.exceptions import ValidationError
-from .models import Bike, BikePhoto, Product, ProductPhoto
+from .models import Bike, BikePhoto, Product, ProductPhoto, Category
+
+from django.utils.html import format_html
+from django.db.models import Prefetch
+from .models import InventoryPhoto
 
 
 class BikePhotoInline(admin.TabularInline):
@@ -156,6 +160,129 @@ from .assembly import AssemblyForm, apply_assembly, sell_inventory
 from .browser_import import import_zip
 from .browser_backup import download_backup
 
+
+
+class HierarchicalCategoryFilter(admin.SimpleListFilter):
+    title = 'category'
+    parameter_name = 'category'
+    template = 'admin/shop/category_filter.html'
+
+    def lookups(self, request, model_admin):
+        from django.db.models import Count
+
+        categories = list(
+            Category.objects.order_by('name')
+        )
+
+        children = {}
+
+        for category in categories:
+            children.setdefault(
+                category.parent_id, []
+            ).append(category)
+
+        direct_counts = dict(
+            model_admin.get_queryset(request)
+            .order_by()
+            .values('category_id')
+            .annotate(total=Count('pk'))
+            .values_list('category_id', 'total')
+        )
+
+        totals = {}
+
+        def count_branch(category):
+            total = direct_counts.get(category.pk, 0)
+
+            for child in children.get(category.pk, []):
+                total += count_branch(child)
+
+            totals[category.pk] = total
+            return total
+
+        for root in children.get(None, []):
+            count_branch(root)
+
+        self.category_tree = []
+
+        def walk(parent_id=None, depth=0):
+            for category in children.get(parent_id, []):
+                total = totals.get(category.pk, 0)
+
+                if not total:
+                    continue
+
+                self.category_tree.append({
+                    'id': str(category.pk),
+                    'parent': str(category.parent_id or ''),
+                    'depth': depth,
+                    'name': category.name,
+                    'count': total,
+                    'has_children': any(
+                        totals.get(child.pk, 0)
+                        for child in children.get(category.pk, [])
+                    ),
+                })
+
+                yield (
+                    str(category.pk),
+                    f'{category.name} ({total})'
+                )
+
+                yield from walk(category.pk, depth + 1)
+
+        return list(walk())
+
+    def choices(self, changelist):
+        yield {
+            'selected': self.value() is None,
+            'query_string': changelist.get_query_string(
+                remove=[self.parameter_name]
+            ),
+            'display': 'All',
+            'id': '',
+            'parent': '',
+            'depth': 0,
+            'has_children': False,
+        }
+
+        for node in self.category_tree:
+            yield {
+                **node,
+                'selected': self.value() == node['id'],
+                'query_string': changelist.get_query_string({
+                    self.parameter_name: node['id']
+                }),
+                'display': (
+                    f"{node['name']} ({node['count']})"
+                ),
+            }
+
+    def queryset(self, request, queryset):
+        if not self.value():
+            return queryset
+
+        try:
+            selected = int(self.value())
+        except (TypeError, ValueError):
+            return queryset.none()
+
+        categories = {selected}
+        frontier = {selected}
+
+        while frontier:
+            frontier = set(
+                Category.objects.filter(
+                    parent_id__in=frontier
+                ).values_list('pk', flat=True)
+            ) - categories
+
+            categories.update(frontier)
+
+        return queryset.filter(
+            category_id__in=categories
+        )
+
 admin.site.unregister(InventoryItem)
 
 @admin.register(InventoryItem)
@@ -166,10 +293,31 @@ class InventoryAdminV2(InventoryItemAdmin):
     fieldsets = ((None, {'fields': ('inventory_reference','name','category','acquisition_cost','quantity','paste_specs')}),) + InventoryItemAdmin.fieldsets[1:]
     search_fields = InventoryItemAdmin.search_fields + ('inventory_reference',)
     list_display = ('inventory_reference',) + InventoryItemAdmin.list_display
-    list_filter = ('category','status','condition','for_sale')
-    list_display = ('inventory_reference','name','category','effective_status','condition','quantity','installed_in','asking_price','for_sale')
-    list_editable = ('asking_price','for_sale')
-    list_display_links = ('inventory_reference','name')
+    list_filter = (
+        HierarchicalCategoryFilter,
+        'status',
+        'condition',
+        'for_sale',
+    )
+    list_display = (
+        'thumbnail',
+        'inventory_reference',
+        'name',
+        'category',
+        'status_badge',
+        'condition_badge',
+        'quantity',
+        'installed_in',
+        'acquisition_cost',
+        'asking_price',
+        'for_sale',
+    )
+    list_editable = ('asking_price','for_sale','acquisition_cost')
+    list_display_links = (
+        'thumbnail',
+        'inventory_reference',
+        'name',
+    )
     actions = ['unlist_items']
     @admin.action(description='Remove selected items from public sale')
     def unlist_items(self, request, queryset):
@@ -278,6 +426,103 @@ class InventoryAdminV2(InventoryItemAdmin):
                 form.add_error(None,exc)
         return self.page(request,f'Record sale: {obj.name}',form=form)
 
+    @admin.display(description='Photo')
+    def thumbnail(self, obj):
+        photos = obj.admin_photos
+
+        if not photos:
+            return format_html(
+                '<span style="color:#999;">{}</span>',
+                'No photo'
+            )
+
+        photo = photos[0]
+
+        if not photo.image:
+            return '—'
+
+        url = photo.image.url
+
+        # Request a small thumbnail from Cloudinary
+        if 'res.cloudinary.com' in url and '/upload/' in url:
+            url = url.replace(
+                '/upload/',
+                '/upload/w_120,h_90,c_fit,q_auto,f_auto/',
+                1
+            )
+
+        return format_html(
+            '<img src="{}" '
+            'loading="lazy" '
+            'alt="{}" '
+            'style="width:80px; height:60px; '
+            'object-fit:contain; '
+            'border-radius:4px; '
+            'background:#8881;" />',
+            url,
+            obj.name,
+        )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related(
+            Prefetch(
+                'photos',
+                queryset=InventoryPhoto.objects.order_by('pk'),
+                to_attr='admin_photos',
+            )
+        )
+    @admin.display(description='Condition', ordering='condition')
+    def condition_badge(self, obj):
+        colors = {
+            'unassessed': ('#e5e7eb', '#374151'),
+            'needs_work': ('#fed7aa', '#9a3412'),
+            'unusable': ('#fecaca', '#991b1b'),
+            'fair': ('#fef3c7', '#92400e'),
+            'good': ('#dbeafe', '#1e40af'),
+            'excellent': ('#dcfce7', '#166534'),
+            'new': ('#d1fae5', '#065f46'),
+        }
+
+        bg, fg = colors.get(
+            obj.condition, ('#e5e7eb', '#374151')
+        )
+
+        return format_html(
+            '<span style="background:{};color:{};'
+            'padding:4px 8px;border-radius:4px;'
+            'white-space:nowrap;font-size:11px;'
+            'font-weight:600;">{}</span>',
+            bg, fg, obj.get_condition_display()
+        )
+
+    @admin.display(description='Status', ordering='status')
+    def status_badge(self, obj):
+        colors = {
+            'in_stock': ('#dcfce7', '#166534'),
+            'installed': ('#dbeafe', '#1e40af'),
+            'sold': ('#e9d5ff', '#6b21a8'),
+            'disassembled': ('#fed7aa', '#9a3412'),
+            'scrapped': ('#fecaca', '#991b1b'),
+        }
+
+        status = 'installed' if obj.installed_in_id else obj.status
+
+        bg, fg = colors.get(
+            status, ('#e5e7eb', '#374151')
+        )
+
+        label = (
+            'Installed' if status == 'installed'
+            else obj.get_status_display()
+        )
+
+        return format_html(
+            '<span style="background:{};color:{};'
+            'padding:4px 8px;border-radius:4px;'
+            'white-space:nowrap;font-size:11px;'
+            'font-weight:600;">{}</span>',
+            bg, fg, label
+        )
 @admin.register(Sale)
 class SaleAdmin(admin.ModelAdmin):
     list_display=('item','date','quantity','sale_price','selling_fees')
