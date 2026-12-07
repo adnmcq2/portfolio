@@ -131,9 +131,66 @@ class CategoryAdmin(admin.ModelAdmin):
     list_display = ("name", "parent")
     autocomplete_fields = ("parent",)
 
+
+def inventory_photo_preview(obj, width=200, height=150):
+    if not obj or not obj.image:
+        return "No photo"
+
+    original_url = obj.image.url
+    thumbnail_url = original_url
+
+    if "res.cloudinary.com" in original_url and "/upload/" in original_url:
+        thumbnail_url = original_url.replace(
+            "/upload/",
+            f"/upload/w_{width * 2},h_{height * 2},c_fit,q_auto,f_auto/",
+            1,
+        )
+
+    return format_html(
+        '<a href="{}" target="_blank" rel="noopener noreferrer">'
+        '<img src="{}" loading="lazy" '
+        'style="width:{}px;height:{}px;object-fit:contain;'
+        'background:#8881;border-radius:4px;" />'
+        '</a>',
+        original_url,
+        thumbnail_url,
+        width,
+        height,
+    )
 class InventoryPhotoInline(admin.TabularInline):
     model = InventoryPhoto
     extra = 0
+
+    fields = (
+        "preview",
+        "image",
+        "caption",
+        "edit_photo",
+    )
+
+    readonly_fields = (
+        "preview",
+        "edit_photo",
+    )
+
+    @admin.display(description="Photograph")
+    def preview(self, obj):
+        return inventory_photo_preview(obj, 200, 150)
+
+    @admin.display(description="Manage")
+    def edit_photo(self, obj):
+        if not obj.pk:
+            return "Save first"
+
+        url = reverse(
+            "admin:shop_inventoryphoto_change",
+            args=[obj.pk],
+        )
+
+        return format_html(
+            '<a href="{}">Edit / Reassign</a>',
+            url,
+        )
 
 @admin.register(InventoryItem)
 class InventoryItemAdmin(admin.ModelAdmin):
@@ -529,3 +586,60 @@ class SaleAdmin(admin.ModelAdmin):
     def has_add_permission(self,request): return False
     def has_change_permission(self,request,obj=None): return False
     def has_delete_permission(self,request,obj=None): return False
+
+
+@admin.register(InventoryPhoto)
+class InventoryPhotoAdmin(admin.ModelAdmin):
+
+    list_display = (
+        "preview",
+        "id",
+        "item",
+        "caption",
+    )
+
+    list_display_links = (
+        "preview",
+        "id",
+    )
+
+    list_editable = ("caption",)
+
+    search_fields = (
+        "item__name",
+        "item__inventory_reference",
+        "item__manufacturer",
+        "item__model",
+        "caption",
+    )
+
+    autocomplete_fields = ("item",)
+
+    list_filter = ("item",)
+
+    list_select_related = ("item",)
+
+    readonly_fields = ("preview",)
+
+    fields = (
+        "preview",
+        "item",
+        "image",
+        "caption",
+    )
+
+    ordering = ("item__name", "pk")
+
+    list_per_page = 30
+
+    @admin.display(description="Photograph")
+    def preview(self, obj):
+        return inventory_photo_preview(obj, 160, 120)
+
+
+
+# Hide legacy models from the admin.
+# Retain their database tables for historical reference.
+
+admin.site.unregister(Bike)
+admin.site.unregister(Product)
